@@ -2,26 +2,275 @@ import { NextRequest, NextResponse } from 'next/server';
 import puppeteer from 'puppeteer';
 import path from 'path';
 import fs from 'fs';
+import { Readable } from 'stream';
+import { getSheetsClient, getDriveClient } from '@/lib/google';
+
+function numberToWords(amount: number): string {
+  const num = Math.round(amount);
+  if (num === 0) return 'Zero';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const twoDigits = (n: number) => n < 20 ? ones[n] : `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`;
+  const threeDigits = (n: number) => n >= 100 ? `${ones[Math.floor(n / 100)]} Hundred${n % 100 ? ' ' + twoDigits(n % 100) : ''}` : twoDigits(n);
+  const parts: string[] = [];
+  const crore = Math.floor(num / 10000000);
+  const lakh = Math.floor((num % 10000000) / 100000);
+  const thousand = Math.floor((num % 100000) / 1000);
+  const rest = num % 1000;
+  if (crore) parts.push(`${twoDigits(crore)} Crore`);
+  if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+  if (rest) parts.push(threeDigits(rest));
+  return parts.join(' ');
+}
 
 export async function POST(req: NextRequest) {
   try {
     const data = await req.json();
-    const { items, clientData, quoteData, totals } = data;
+    const { items, supplierData, clientData, quoteData, totals } = data;
 
-    // We will build an HTML string and pass it to Puppeteer.
-    // The image path needs to be converted to a base64 string so Puppeteer can load it locally without network issues.
-    
-    // Read the letterhead image from public directory
-    let letterheadBase64 = '';
+    // Read logo image from public directory
+    let logoBase64 = '';
     try {
-      const imagePath = path.join(process.cwd(), 'public', 'letterhead.png');
-      if (fs.existsSync(imagePath)) {
-        const imageBuffer = fs.readFileSync(imagePath);
-        letterheadBase64 = `data:image/png;base64,${imageBuffer.toString('base64')}`;
+      const logoPath = path.join(process.cwd(), 'public', 'logo.png');
+      if (fs.existsSync(logoPath)) {
+        const logoBuffer = fs.readFileSync(logoPath);
+        logoBase64 = `data:image/png;base64,${logoBuffer.toString('base64')}`;
       }
     } catch (e) {
-      console.warn("Could not load letterhead.png", e);
+      console.warn("Could not load logo.png", e);
     }
+
+    // Read signature image from public directory
+    let signatureBase64 = '';
+    try {
+      const sigPath = path.join(process.cwd(), 'public', 'signature.png');
+      if (fs.existsSync(sigPath)) {
+        const sigBuffer = fs.readFileSync(sigPath);
+        signatureBase64 = `data:image/png;base64,${sigBuffer.toString('base64')}`;
+      }
+    } catch (e) {
+      console.warn("Could not load signature.png", e);
+    }
+
+    // We will build an HTML string and pass it to Puppeteer.
+    // Pagination Logic Approximation
+    const ITEMS_PER_FIRST_PAGE = 8;
+    const ITEMS_PER_NEXT_PAGE = 22;
+    const ITEMS_PER_LAST_PAGE = 14; 
+
+    const pages: { items: typeof items, isFirst: boolean, isLast: boolean }[] = [];
+    const remainingItems = [...items];
+    
+    if (remainingItems.length <= ITEMS_PER_FIRST_PAGE) {
+      pages.push({ items: remainingItems, isFirst: true, isLast: true });
+    } else {
+      pages.push({ items: remainingItems.splice(0, ITEMS_PER_FIRST_PAGE), isFirst: true, isLast: false });
+      while (remainingItems.length > 0) {
+        if (remainingItems.length <= ITEMS_PER_LAST_PAGE) {
+          pages.push({ items: remainingItems.splice(0, ITEMS_PER_LAST_PAGE), isFirst: false, isLast: true });
+        } else if (remainingItems.length <= ITEMS_PER_NEXT_PAGE) {
+          pages.push({ items: remainingItems.splice(0, ITEMS_PER_NEXT_PAGE), isFirst: false, isLast: false });
+          pages.push({ items: [], isFirst: false, isLast: true }); // Empty page for footer
+        } else {
+          pages.push({ items: remainingItems.splice(0, ITEMS_PER_NEXT_PAGE), isFirst: false, isLast: false });
+        }
+      }
+    }
+
+    const pagesHtml = pages.map((page) => {
+      const rowsHtml = page.items.map((item: { id: string; quantity: number; rate: number; discount: number; service: string; itemId: string; hsnCode: string; amount: number }) => {
+        const globalIdx = items.findIndex((i: { id: string }) => i.id === item.id);
+        const taxable = item.quantity * item.rate - item.discount;
+        return `
+          <tr class="border-b border-gray-200">
+            <td class="p-2 border-r border-gray-600 text-center align-top">${globalIdx + 1}</td>
+            <td class="p-2 border-r border-gray-600 align-top">
+              <p class="uppercase font-medium">${item.service || 'SERVICE NAME'}</p>
+              <p class="font-bold mt-1.5 text-[10px]">Item ID:<span class="font-normal">${item.itemId || 'SKU00011'}</span></p>
+            </td>
+            <td class="p-2 border-r border-gray-600 text-center align-top">${item.hsnCode || '9983'}</td>
+            <td class="p-2 border-r border-gray-600 text-right align-top">${Number(item.quantity).toFixed(2)} Nos</td>
+            <td class="p-2 border-r border-gray-600 text-right align-top">₹${Number(item.rate).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td class="p-2 border-r border-gray-600 text-right align-top">₹${taxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td class="p-2 text-right align-top">₹${Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="page">
+          <div class="content">
+            <div class="border border-slate-300 text-[11px] text-slate-900 flex flex-col flex-1 bg-white">
+              ${page.isFirst ? `
+                <!-- Top Accent Bar -->
+                <div class="h-1.5 bg-[#008EF0] w-full"></div>
+                <!-- Header Row -->
+                <div class="flex justify-between items-center p-5 border-b border-slate-300 bg-slate-50/60">
+                  <div class="flex items-center">
+                    ${logoBase64 ? `<img src="${logoBase64}" alt="Preet Tech" class="h-12 w-auto object-contain" />` : '<span class="text-base font-bold text-[#183a6b]">PREET TECH</span>'}
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[10px] font-semibold uppercase tracking-widest text-blue-600 mb-0.5">Sales Quotation</p>
+                    <p class="text-xl font-bold text-slate-900 tracking-tight">${quoteData.number}</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5">Date: ${quoteData.date}</p>
+                  </div>
+                </div>
+
+                <!-- Addresses Row -->
+                <div class="grid grid-cols-3 border-b border-gray-600">
+                  <div class="p-3 border-r border-gray-600">
+                    <p class="font-bold mb-1">Billing From</p>
+                    <p class="font-bold">${supplierData?.name || 'Preet Tech'}</p>
+                    <p class="whitespace-pre-wrap">${supplierData?.address || ''}</p>
+                    <p class="mt-2 font-bold">GSTIN: <span class="font-normal">${supplierData?.gstin || ''}</span></p>
+                  </div>
+                  <div class="p-3 border-r border-gray-600">
+                    <p class="font-bold mb-1">Billing To</p>
+                    <p class="font-bold">${clientData.name || 'Hotel Amardeep'}</p>
+                    <p class="whitespace-pre-wrap">${clientData.address}</p>
+                    ${clientData.gst ? `<p class="mt-2 font-bold">GSTIN: <span class="font-normal">${clientData.gst}</span></p>` : ''}
+                    ${clientData.placeOfSupply ? `<p class="mt-1 font-bold">Place of Supply: <span class="font-normal">${clientData.placeOfSupply}</span></p>` : ''}
+                  </div>
+                  <div class="p-3">
+                    <p class="font-bold mb-1">Billing Address</p>
+                    <p class="font-bold">${clientData.name || 'Hotel Amardeep'}</p>
+                    <p class="whitespace-pre-wrap">${clientData.deliveryLocation || clientData.address}</p>
+                  </div>
+                </div>
+
+                <!-- SQ Details -->
+                <div class="border-b border-gray-600">
+                  <div class="text-center font-bold py-1.5 border-b border-gray-600 bg-gray-50/50">SQ Details</div>
+                  <div class="flex p-3">
+                     <div class="w-1/2">
+                       <div class="grid grid-cols-2 gap-y-1 pr-4">
+                         <span class="font-bold">SQ Number</span> <span>${quoteData.number}</span>
+                         <span class="font-bold">Delivery/Dispatch<br/>Date</span> <span>${quoteData.deliveryDate || '-'}</span>
+                         <span class="font-bold mt-2">No of Items</span> <span class="mt-2">${items.length}</span>
+                       </div>
+                     </div>
+                     <div class="w-1/2">
+                       <div class="grid grid-cols-2 gap-y-1 pl-4">
+                         <span class="font-bold">SQ Date</span> <span>${quoteData.date}</span>
+                         <span class="font-bold">Amendment</span> <span>0</span>
+                         <span class="font-bold mt-5">Total Amount</span> <span class="mt-5">₹${Number(totals.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                       </div>
+                     </div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Table -->
+              <div class="border-b border-slate-300">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-300 bg-[#183a6b] text-white text-[10px] uppercase tracking-wider">
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-center w-8">#</th>
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-left">Description</th>
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-center w-24">HSN/SAC</th>
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-right w-20">Qty</th>
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-right w-24">Rate</th>
+                      <th class="p-2 border-r border-slate-400/30 font-semibold text-right w-28">Taxable Amt</th>
+                      <th class="p-2 font-semibold text-right w-28">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
+                </table>
+              </div>
+
+              ${page.isLast ? `
+                <!-- Totals & Tax -->
+                <div class="border-b border-gray-600 flex page-break-inside-avoid">
+                  <div class="w-1/2 p-3 border-r border-gray-600">
+                    <div class="flex gap-4 items-start">
+                      <span class="font-bold whitespace-nowrap text-xs">SQ Amount</span>
+                      <span class="text-xs">Rupees ${numberToWords(Number(totals.grandTotal))} Only</span>
+                    </div>
+                  </div>
+                  <div class="w-1/2 p-3 flex flex-col items-end">
+                     <div class="flex justify-between w-62.5 mb-3">
+                       <span class="font-bold">Total :</span>
+                       <span class="font-bold">₹${Number(totals.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                     </div>
+                     <table class="w-62.5 border-collapse border border-gray-600 text-center mb-3">
+                       <thead>
+                         <tr class="border-b border-gray-600 bg-gray-50/50">
+                           <th class="p-1.5 border-r border-gray-600 font-bold">CGST</th>
+                           <th class="p-1.5 border-r border-gray-600 font-bold">SGST</th>
+                           <th class="p-1.5 border-r border-gray-600 font-bold">IGST</th>
+                           <th class="p-1.5 font-bold">Cess</th>
+                         </tr>
+                       </thead>
+                       <tbody>
+                         <tr>
+                           <td class="p-1.5 border-r border-gray-600">₹${(totals.totalTax/2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                           <td class="p-1.5 border-r border-gray-600">₹${(totals.totalTax/2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                           <td class="p-1.5 border-r border-gray-600">₹0.00</td>
+                           <td class="p-1.5">₹0.00</td>
+                         </tr>
+                       </tbody>
+                     </table>
+                     
+                     <div class="w-62.5 space-y-1.5">
+                       <div class="flex justify-between">
+                         <span class="font-bold">Total Tax :</span>
+                         <span>₹${Number(totals.totalTax).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                       </div>
+                       <div class="flex justify-between">
+                         <span class="font-bold">Total (after tax) :</span>
+                         <span class="font-bold">₹${Number(totals.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                       </div>
+                       <div class="flex justify-between text-xs mt-1 pt-1">
+                         <span class="font-bold">Grand Total :</span>
+                         <span class="font-bold">₹${Number(totals.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                       </div>
+                     </div>
+                  </div>
+                </div>
+
+                <!-- Terms & Conditions -->
+                <div class="border-b border-gray-600 p-3 page-break-inside-avoid">
+                  <p class="font-bold mb-2">Terms And Conditions:</p>
+                  <p>This is a computer generated document</p>
+                </div>
+
+                <!-- Bank Details & Signature -->
+                <div class="p-3 flex justify-between bg-white page-break-inside-avoid">
+                  <div class="w-[70%]">
+                    <p class="font-bold mb-2">Bank Details:</p>
+                    <div class="grid grid-cols-3 gap-2">
+                      <div>
+                        <p>Bank Name: Union Bank of<br/>India</p>
+                        <p class="mt-1">Branch: Haldwani</p>
+                        <p>SWIFT Code: -</p>
+                      </div>
+                      <div>
+                        <p>A/C Name: Preet Tech</p>
+                        <p class="mt-5">IFSC: UBIN0816884</p>
+                      </div>
+                      <div>
+                        <p>A/C Number:<br/>168811010000050</p>
+                        <p class="mt-1">MICR: NA</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="w-[30%] flex flex-col items-center justify-between pt-1">
+                     <p class="text-[10px] w-full text-center pr-4">For Preet Tech</p>
+                     <div class="h-14 flex items-center justify-center w-full">
+                       ${signatureBase64 ? `<img src="${signatureBase64}" alt="Authorised Signatory" class="h-16 w-auto object-contain mx-auto my-1" />` : ''}
+                     </div>
+                     <p class="text-[10px] w-full text-center pr-4">Authorised Signatory</p>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -35,143 +284,35 @@ export async function POST(req: NextRequest) {
           body { 
             margin: 0; 
             padding: 0; 
-            width: 210mm; 
-            height: 297mm; 
             background-color: white;
-            position: relative;
             font-family: ui-sans-serif, system-ui, sans-serif;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          .background {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: url('${letterheadBase64}');
-            background-size: 100% 100%;
-            background-position: center;
-            background-repeat: no-repeat;
-            z-index: 0;
+          .page {
+            width: 210mm;
+            height: 297mm;
+            position: relative;
+            page-break-after: always;
+            box-sizing: border-box;
+            overflow: hidden;
+          }
+          .page:last-child {
+            page-break-after: auto;
           }
           .content {
             position: relative;
             z-index: 10;
-            padding: 16px;
-            padding-top: 250px;
-            padding-bottom: 150px;
-            padding-left: 60px;
-            padding-right: 60px;
+            padding: 40px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
           }
         </style>
       </head>
       <body>
-        ${letterheadBase64 ? '<div class="background"></div>' : ''}
-        
-        <div class="content text-gray-900">
-          <!-- Header Data -->
-          <div class="flex justify-between items-end mb-8">
-            <div class="text-sm">
-              <p class="font-bold text-gray-900 mb-1">Bill To</p>
-              <p class="font-bold text-gray-900">${clientData.name || 'Client Name'}</p>
-              ${clientData.company ? `<p class="text-gray-700">${clientData.company}</p>` : ''}
-              <p class="text-gray-700">${clientData.email || 'client@example.com'}</p>
-              ${clientData.phone ? `<p class="text-gray-700">${clientData.phone}</p>` : ''}
-              ${clientData.address ? `<p class="text-gray-700">${clientData.address}</p>` : ''}
-              ${clientData.gst ? `<p class="text-gray-700 mt-1"><strong>GSTIN:</strong> ${clientData.gst}</p>` : ''}
-            </div>
-            <div class="text-right">
-              <h2 class="text-2xl font-bold uppercase tracking-widest text-[#183a6b]">Quotation</h2>
-              <p class="text-sm font-semibold text-gray-900 mb-4"># ${quoteData.number}</p>
-              <table class="text-sm text-left ml-auto">
-                <tbody>
-                  <tr><td class="py-0.5 pr-4 text-gray-600">Date</td><td class="font-medium">: ${quoteData.date}</td></tr>
-                  ${quoteData.validUntil ? `<tr><td class="py-0.5 pr-4 text-gray-600">Valid Until</td><td class="font-medium">: ${quoteData.validUntil}</td></tr>` : ''}
-                  <tr><td class="py-0.5 pr-4 text-gray-600">Sales Person</td><td class="font-medium">: ${quoteData.preparedBy}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Table -->
-          <table class="w-full text-[13px] mb-6 text-left border-collapse">
-            <thead class="bg-[#e6f0ff] text-[#183a6b]">
-              <tr>
-                <th class="py-2 px-3 font-semibold w-10 text-center border-b-2 border-blue-200">#</th>
-                <th class="py-2 px-3 font-semibold border-b-2 border-blue-200">SERVICE / ITEM</th>
-                <th class="py-2 px-3 font-semibold border-b-2 border-blue-200">DESCRIPTION</th>
-                <th class="py-2 px-3 font-semibold w-12 text-center border-b-2 border-blue-200">QTY</th>
-                <th class="py-2 px-3 font-semibold w-24 text-right border-b-2 border-blue-200">RATE (₹)</th>
-                <th class="py-2 px-3 font-semibold w-28 text-right border-b-2 border-blue-200">AMOUNT (₹)</th>
-              </tr>
-            </thead>
-            <tbody class="text-gray-800">
-              ${items.map((item: { service: string, description: string, quantity: number, rate: number, amount: number }, idx: number) => `
-                <tr class="border-b border-gray-200">
-                  <td class="py-3 px-3 text-center">${idx + 1}</td>
-                  <td class="py-3 px-3 font-medium">${item.service || 'Service Name'}</td>
-                  <td class="py-3 px-3 text-gray-600 whitespace-pre-wrap">${item.description || ''}</td>
-                  <td class="py-3 px-3 text-center">${item.quantity}</td>
-                  <td class="py-3 px-3 text-right">${Number(item.rate).toLocaleString('en-IN')}</td>
-                  <td class="py-3 px-3 text-right font-medium">${Number(item.amount).toLocaleString('en-IN')}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-
-          <!-- Calculation area -->
-          <div class="flex justify-between items-start mb-12">
-            <div class="w-1/2 pt-4">
-            </div>
-            <div class="w-72">
-              <div class="flex justify-between py-1.5 text-sm">
-                <span class="font-semibold text-gray-800">Sub Total</span>
-                <span class="font-medium text-gray-900">₹${Number(totals.subtotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>
-              ${totals.totalDiscount > 0 ? `
-              <div class="flex justify-between py-1.5 text-sm text-red-600">
-                <span>Discount</span>
-                <span class="font-medium">-₹${Number(totals.totalDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>` : ''}
-              <div class="flex justify-between py-1.5 text-sm border-t border-gray-300 font-bold mt-1 pt-2">
-                <span class="text-gray-900">Taxable Amount</span>
-                <span class="text-gray-900">₹${Number(totals.subtotal - totals.totalDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>
-              ${totals.totalTax > 0 ? `
-              <div class="mt-3">
-                <p class="text-xs font-bold text-gray-800 mb-1">Taxes</p>
-                <div class="flex justify-between py-1 text-xs text-gray-600">
-                  <span>GST</span>
-                  <span>₹${Number(totals.totalTax).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                </div>
-              </div>` : ''}
-              <div class="flex justify-between py-3 border-t-2 border-b-2 border-gray-800 text-base font-bold mt-3">
-                <span class="text-gray-900">Grand Total</span>
-                <span class="text-gray-900">₹${Number(totals.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Footer Notes & Signature -->
-          <div class="flex justify-between items-end mt-16 text-xs">
-            <div class="w-1/2">
-              <p class="font-bold text-gray-900 mb-2">Terms & Conditions</p>
-              <ol class="list-decimal pl-4 space-y-1 text-gray-700">
-                <li>Payment Terms: ${quoteData.paymentTerms}</li>
-                <li>This quotation is valid until ${quoteData.validUntil || '30 days'}.</li>
-                <li>Final scope subject to detailed requirement analysis.</li>
-              </ol>
-            </div>
-            <div class="text-center w-48 relative">
-              <div class="mb-12 text-gray-900 font-bold">Authorized Signatory</div>
-              <!-- Space for actual signature -->
-              <div class="h-16 w-full"></div>
-              <div class="border-t border-gray-400 pt-2 font-bold text-gray-900">${quoteData.preparedBy}</div>
-              <div class="text-gray-600 mt-0.5">Preet Tech (OPC) Private Limited</div>
-            </div>
-          </div>
-        </div>
+        ${pagesHtml}
       </body>
       </html>
     `;
@@ -194,6 +335,63 @@ export async function POST(req: NextRequest) {
     });
 
     await browser.close();
+
+    // Save PDF to Google Drive and record to Google Sheets
+    try {
+      const spreadsheetId = process.env.GOOGLE_SHEET_ID;
+      const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
+      const docType = quoteData?.number?.startsWith('PT-INV') ? 'Invoice' : 'Quotation';
+      let pdfLink = '';
+
+      if (folderId) {
+        try {
+          const drive = getDriveClient();
+          const driveRes = await drive.files.create({
+            requestBody: {
+              name: `${docType}-${quoteData.number}.pdf`,
+              parents: [folderId],
+              mimeType: 'application/pdf',
+            },
+            media: {
+              mimeType: 'application/pdf',
+              body: Readable.from(Buffer.from(pdfBuffer)),
+            },
+            fields: 'id, webViewLink',
+          });
+          pdfLink = driveRes.data.webViewLink || '';
+        } catch (driveErr) {
+          console.error('Google Drive upload error:', driveErr);
+        }
+      }
+
+      if (spreadsheetId) {
+        const sheets = getSheetsClient();
+        await sheets.spreadsheets.values.append({
+          spreadsheetId,
+          range: 'A:M',
+          valueInputOption: 'USER_ENTERED',
+          requestBody: {
+            values: [[
+              quoteData?.number || '',
+              docType,
+              quoteData?.date || '',
+              clientData?.name || '',
+              clientData?.gst || '',
+              clientData?.placeOfSupply || '',
+              totals?.subtotal ?? 0,
+              totals?.totalDiscount ?? 0,
+              totals?.totalTax ?? 0,
+              totals?.grandTotal ?? 0,
+              'Generated',
+              pdfLink,
+              JSON.stringify(items || []),
+            ]],
+          },
+        });
+      }
+    } catch (syncError) {
+      console.error('Google Sheets/Drive sync error:', syncError);
+    }
 
     return new NextResponse(Buffer.from(pdfBuffer), {
       status: 200,

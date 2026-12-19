@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,11 +18,14 @@ import {
 // Types
 type QuoteItem = {
   id: string;
+  itemId: string;
+  hsnCode: string;
   service: string;
   description: string;
   quantity: number;
   rate: number;
   discount: number;
+  discountPercent?: number;
   taxPercent: number;
   amount: number;
 };
@@ -36,84 +39,98 @@ const prebuiltPackages: PrebuiltPackage[] = [
   {
     name: 'Eco Website',
     items: [
-      { service: 'Eco Website Development', description: 'Template based 5-page static website\\n- Mobile Responsive\\n- Contact Form', quantity: 1, rate: 3999, discount: 0, taxPercent: 18 }
+      { itemId: 'WEB01', hsnCode: '9983', service: 'Eco Website Development', description: 'Template based 5-page static website\n- Mobile Responsive\n- Contact Form', quantity: 1, rate: 3999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'Standard Website',
     items: [
-      { service: 'Standard Website Development', description: 'Custom designed up to 10 pages\\n- Premium UI/UX\\n- SEO Optimized\\n- Dynamic Contact Forms', quantity: 1, rate: 8999, discount: 0, taxPercent: 18 }
+      { itemId: 'WEB02', hsnCode: '9983', service: 'Standard Website Development', description: 'Custom designed up to 10 pages\n- Premium UI/UX\n- SEO Optimized\n- Dynamic Contact Forms', quantity: 1, rate: 8999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'E-Commerce Website',
     items: [
-      { service: 'E-Commerce Development', description: 'Full featured online store\\n- Payment Gateway Integration\\n- Inventory Management\\n- Up to 50 Products Upload', quantity: 1, rate: 19999, discount: 0, taxPercent: 18 }
+      { itemId: 'WEB03', hsnCode: '9983', service: 'E-Commerce Development', description: 'Full featured online store\n- Payment Gateway Integration\n- Inventory Management\n- Up to 50 Products Upload', quantity: 1, rate: 19999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'SMO Basic',
     items: [
-      { service: 'Social Media Management (Basic)', description: '12 Posts & 4 Reels per month\\n- Platform: FB & IG\\n- Basic Monthly Reporting', quantity: 1, rate: 9999, discount: 0, taxPercent: 18 }
+      { itemId: 'SMO01', hsnCode: '9983', service: 'Social Media Management (Basic)', description: '12 Posts & 4 Reels per month\n- Platform: FB & IG\n- Basic Monthly Reporting', quantity: 1, rate: 9999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'SMO Standard',
     items: [
-      { service: 'Social Media Management (Standard)', description: '20 Posts & 8 Reels per month\\n- Platform: FB, IG & LinkedIn\\n- Ad Campaign Management\\n- Weekly Reporting', quantity: 1, rate: 14999, discount: 0, taxPercent: 18 }
+      { itemId: 'SMO02', hsnCode: '9983', service: 'Social Media Management (Standard)', description: '20 Posts & 8 Reels per month\n- Platform: FB, IG & LinkedIn\n- Ad Campaign Management\n- Weekly Reporting', quantity: 1, rate: 14999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'SEO Monthly',
     items: [
-      { service: 'Search Engine Optimization', description: 'Monthly SEO Services\\n- On-page & Off-page SEO\\n- 15 Keywords Ranking\\n- Backlink Creation', quantity: 1, rate: 7999, discount: 0, taxPercent: 18 }
+      { itemId: 'SEO01', hsnCode: '9983', service: 'Search Engine Optimization', description: 'Monthly SEO Services\n- On-page & Off-page SEO\n- 15 Keywords Ranking\n- Backlink Creation', quantity: 1, rate: 7999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'Logo & Branding',
     items: [
-      { service: 'Logo & Brand Identity', description: 'Complete branding kit\\n- 3 Logo Concepts\\n- Letterhead & Business Card Design\\n- Social Media Kit', quantity: 1, rate: 4999, discount: 0, taxPercent: 18 }
+      { itemId: 'DES01', hsnCode: '9983', service: 'Logo & Brand Identity', description: 'Complete branding kit\n- 3 Logo Concepts\n- Letterhead & Business Card Design\n- Social Media Kit', quantity: 1, rate: 4999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'Hosting & Domain',
     items: [
-      { service: 'Web Hosting (1 Year)', description: 'Premium Cloud Hosting with 99.9% Uptime', quantity: 1, rate: 3500, discount: 0, taxPercent: 18 },
-      { service: 'Domain Name (1 Year)', description: '.com / .in domain registration', quantity: 1, rate: 899, discount: 0, taxPercent: 18 },
-      { service: 'SSL Certificate (1 Year)', description: 'Standard SSL Security', quantity: 1, rate: 999, discount: 0, taxPercent: 18 }
+      { itemId: 'HOS01', hsnCode: '9983', service: 'Web Hosting (1 Year)', description: 'Premium Cloud Hosting with 99.9% Uptime', quantity: 1, rate: 3500, discount: 0, taxPercent: 18 },
+      { itemId: 'DOM01', hsnCode: '9983', service: 'Domain Name (1 Year)', description: '.com / .in domain registration', quantity: 1, rate: 899, discount: 0, taxPercent: 18 },
+      { itemId: 'SSL01', hsnCode: '9983', service: 'SSL Certificate (1 Year)', description: 'Standard SSL Security', quantity: 1, rate: 999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'App Development',
     items: [
-      { service: 'Mobile App Development', description: 'Cross-platform app (Android & iOS)\\n- UI/UX Design\\n- API Integration\\n- Play Store & App Store Publishing', quantity: 1, rate: 49999, discount: 0, taxPercent: 18 }
+      { itemId: 'APP01', hsnCode: '9983', service: 'Mobile App Development', description: 'Cross-platform app (Android & iOS)\n- UI/UX Design\n- API Integration\n- Play Store & App Store Publishing', quantity: 1, rate: 49999, discount: 0, taxPercent: 18 }
     ]
   },
   {
     name: 'Monthly Maintenance',
     items: [
-      { service: 'Website Maintenance', description: 'Monthly security updates, backups, and content updates (up to 5 hours)', quantity: 1, rate: 1999, discount: 0, taxPercent: 18 }
+      { itemId: 'MNT01', hsnCode: '9983', service: 'Website Maintenance', description: 'Monthly security updates, backups, and content updates (up to 5 hours)', quantity: 1, rate: 1999, discount: 0, taxPercent: 18 }
     ]
   }
 ];
 
 export default function CreateQuotationPage() {
   const [items, setItems] = useState<QuoteItem[]>([
-    { id: '1', service: '', description: '', quantity: 1, rate: 0, discount: 0, taxPercent: 18, amount: 0 }
+    { id: '1', itemId: 'SKU0001', hsnCode: '9983', service: '', description: '', quantity: 1, rate: 0, discount: 0, taxPercent: 18, amount: 0 }
   ]);
 
   const [clientData, setClientData] = useState({
-    name: '', company: '', email: '', phone: '', address: '', gst: ''
+    name: '', company: '', email: '', phone: '', address: '', gst: '', placeOfSupply: 'Uttarakhand(5)', deliveryLocation: ''
+  });
+
+  const [supplierData, setSupplierData] = useState({
+    name: 'Preet Tech',
+    address: 'Preet Tech, near Krishna Hospital,\nSubhash Nagar, Haldwani.,\nNainital (Uttarakhand- 5)\nIndia - 263139',
+    gstin: '05LSVPS7650A1Z4'
   });
 
   const [quoteData, setQuoteData] = useState(() => ({
-    number: `PT-QTN-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
+    number: `PT-QTN-${new Date().getFullYear()}-001`,
     date: new Date().toISOString().split('T')[0],
+    deliveryDate: '',
     validUntil: '',
     preparedBy: 'Aman Mishra',
     paymentTerms: '50% Advance',
     currency: 'INR'
   }));
+
+  useEffect(() => {
+    setQuoteData(prev => ({
+      ...prev,
+      number: `PT-QTN-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`
+    }));
+  }, []);
 
   const calculateAmount = (item: QuoteItem) => {
     const base = item.quantity * item.rate;
@@ -126,8 +143,9 @@ export default function CreateQuotationPage() {
     setItems(items.map(item => {
       if (item.id === id) {
         const updated = { ...item, [field]: value };
-        // Recalculate amount
-        if (['quantity', 'rate', 'discount', 'taxPercent'].includes(field)) {
+        // Recalculate discount and amount
+        if (['quantity', 'rate', 'discountPercent', 'taxPercent'].includes(field)) {
+          updated.discount = (updated.quantity * updated.rate) * ((updated.discountPercent ?? 0) / 100);
           updated.amount = calculateAmount(updated);
         }
         return updated;
@@ -137,7 +155,7 @@ export default function CreateQuotationPage() {
   };
 
   const addItem = () => {
-    setItems([...items, { id: Math.random().toString(), service: '', description: '', quantity: 1, rate: 0, discount: 0, taxPercent: 18, amount: 0 }]);
+    setItems([...items, { id: Math.random().toString(), itemId: '', hsnCode: '9983', service: '', description: '', quantity: 1, rate: 0, discount: 0, taxPercent: 18, amount: 0 }]);
   };
 
   const removeItem = (id: string) => {
@@ -169,6 +187,7 @@ export default function CreateQuotationPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
+          supplierData,
           clientData,
           quoteData,
           totals: { subtotal, totalDiscount, totalTax, grandTotal }
@@ -194,6 +213,30 @@ export default function CreateQuotationPage() {
       setIsGenerating(false);
     }
   };
+
+  // Pagination Logic Approximation
+  const ITEMS_PER_FIRST_PAGE = 8;
+  const ITEMS_PER_NEXT_PAGE = 22;
+  const ITEMS_PER_LAST_PAGE = 14; 
+
+  const pages: { items: typeof items, isFirst: boolean, isLast: boolean }[] = [];
+  const remainingItems = [...items];
+  
+  if (remainingItems.length <= ITEMS_PER_FIRST_PAGE) {
+    pages.push({ items: remainingItems, isFirst: true, isLast: true });
+  } else {
+    pages.push({ items: remainingItems.splice(0, ITEMS_PER_FIRST_PAGE), isFirst: true, isLast: false });
+    while (remainingItems.length > 0) {
+      if (remainingItems.length <= ITEMS_PER_LAST_PAGE) {
+        pages.push({ items: remainingItems.splice(0, ITEMS_PER_LAST_PAGE), isFirst: false, isLast: true });
+      } else if (remainingItems.length <= ITEMS_PER_NEXT_PAGE) {
+        pages.push({ items: remainingItems.splice(0, ITEMS_PER_NEXT_PAGE), isFirst: false, isLast: false });
+        pages.push({ items: [], isFirst: false, isLast: true }); // Empty page for footer
+      } else {
+        pages.push({ items: remainingItems.splice(0, ITEMS_PER_NEXT_PAGE), isFirst: false, isLast: false });
+      }
+    }
+  }
 
   return (
     <div className="max-w-[1600px] mx-auto h-[calc(100vh-120px)] flex gap-6">
@@ -252,6 +295,10 @@ export default function CreateQuotationPage() {
               <Input type="date" value={quoteData.date} onChange={e => setQuoteData({...quoteData, date: e.target.value})} />
             </div>
             <div className="space-y-1.5">
+              <Label>Delivery/Dispatch Date</Label>
+              <Input type="date" value={quoteData.deliveryDate} onChange={e => setQuoteData({...quoteData, deliveryDate: e.target.value})} />
+            </div>
+            <div className="space-y-1.5">
               <Label>Valid Until</Label>
               <Input type="date" value={quoteData.validUntil} onChange={e => setQuoteData({...quoteData, validUntil: e.target.value})} />
             </div>
@@ -289,41 +336,65 @@ export default function CreateQuotationPage() {
           </CardContent>
         </Card>
 
-        {/* Client Info */}
-        <Card className="shadow-sm">
-          <CardHeader className="py-4 px-6 border-b border-gray-100 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-semibold">Client Information</CardTitle>
-            <Button variant="ghost" size="sm" className="h-8 text-blue-600 hover:bg-blue-50">
-              <Search size={14} className="mr-2" /> Search Database
-            </Button>
-          </CardHeader>
-          <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label>Client Name</Label>
-              <Input placeholder="e.g. Rahul Sharma" value={clientData.name} onChange={e => setClientData({...clientData, name: e.target.value})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Company Name</Label>
-              <Input placeholder="e.g. Tech Solutions Pvt Ltd" value={clientData.company} onChange={e => setClientData({...clientData, company: e.target.value})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input type="email" placeholder="client@example.com" value={clientData.email} onChange={e => setClientData({...clientData, email: e.target.value})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Phone</Label>
-              <Input placeholder="+91 9876543210" value={clientData.phone} onChange={e => setClientData({...clientData, phone: e.target.value})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Address</Label>
-              <Textarea placeholder="Client address..." className="h-10 min-h-10" value={clientData.address} onChange={e => setClientData({...clientData, address: e.target.value})} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>GST Number</Label>
-              <Input placeholder="22AAAAA0000A1Z5" value={clientData.gst} onChange={e => setClientData({...clientData, gst: e.target.value})} />
-            </div>
-          </CardContent>
-        </Card>
+        {/* Supplier & Client Info */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {/* Supplier Info */}
+          <Card className="shadow-sm">
+            <CardHeader className="py-4 px-6 border-b border-gray-100">
+              <CardTitle className="text-sm font-semibold">Supplier Details</CardTitle>
+            </CardHeader>
+            <CardContent className="p-6 flex flex-col gap-4">
+              <div className="space-y-1.5">
+                <Label>Company Name</Label>
+                <Input value={supplierData.name} onChange={e => setSupplierData({...supplierData, name: e.target.value})} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Address</Label>
+                <Textarea className="min-h-24" value={supplierData.address} onChange={e => setSupplierData({...supplierData, address: e.target.value})} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>GSTIN</Label>
+                <Input value={supplierData.gstin} onChange={e => setSupplierData({...supplierData, gstin: e.target.value})} />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Client Info */}
+          <Card className="shadow-sm">
+            <CardHeader className="py-4 px-6 border-b border-gray-100 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-semibold">Buyer Details</CardTitle>
+              <Button variant="ghost" size="sm" className="h-8 text-blue-600 hover:bg-blue-50">
+                <Search size={14} className="mr-2" /> Search
+              </Button>
+            </CardHeader>
+            <CardContent className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Client Name</Label>
+                <Input placeholder="e.g. Rahul Sharma" value={clientData.name} onChange={e => setClientData({...clientData, name: e.target.value})} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Email</Label>
+                <Input type="email" placeholder="client@example.com" value={clientData.email} onChange={e => setClientData({...clientData, email: e.target.value})} />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label>Buyer Address</Label>
+                <Textarea placeholder="Buyer address..." className="h-10 min-h-10" value={clientData.address} onChange={e => setClientData({...clientData, address: e.target.value})} />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label>Delivery Location</Label>
+                <Textarea placeholder="Delivery address (if different)" className="h-10 min-h-10" value={clientData.deliveryLocation} onChange={e => setClientData({...clientData, deliveryLocation: e.target.value})} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>GST Number</Label>
+                <Input placeholder="22AAAAA0000A1Z5" value={clientData.gst} onChange={e => setClientData({...clientData, gst: e.target.value})} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Place of Supply</Label>
+                <Input placeholder="State/Code e.g. Uttarakhand(5)" value={clientData.placeOfSupply} onChange={e => setClientData({...clientData, placeOfSupply: e.target.value})} />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Pricing Table */}
         <Card className="shadow-sm">
@@ -339,10 +410,11 @@ export default function CreateQuotationPage() {
                 <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-4 py-3 font-medium w-1/3">Service & Description</th>
+                    <th className="px-4 py-3 font-medium w-24">Item/HSN Code</th>
                     <th className="px-4 py-3 font-medium w-16 text-center">Qty</th>
-                    <th className="px-4 py-3 font-medium w-28 text-right">Rate</th>
-                    <th className="px-4 py-3 font-medium w-24 text-right">Discount</th>
-                    <th className="px-4 py-3 font-medium w-20 text-center">Tax %</th>
+                    <th className="px-4 py-3 font-medium w-24 text-right">Rate</th>
+                    <th className="px-4 py-3 font-medium w-24 text-right">Discount (%)</th>
+                    <th className="px-4 py-3 font-medium w-16 text-center">Tax %</th>
                     <th className="px-4 py-3 font-medium w-28 text-right">Amount</th>
                     <th className="px-4 py-3 font-medium w-12 text-center"></th>
                   </tr>
@@ -364,6 +436,10 @@ export default function CreateQuotationPage() {
                           onChange={e => updateItem(item.id, 'description', e.target.value)}
                         />
                       </td>
+                      <td className="px-4 py-3 space-y-2">
+                        <Input placeholder="Item ID" className="h-8 px-2 text-xs" value={item.itemId} onChange={e => updateItem(item.id, 'itemId', e.target.value)} />
+                        <Input placeholder="HSN/SAC" className="h-8 px-2 text-xs" value={item.hsnCode} onChange={e => updateItem(item.id, 'hsnCode', e.target.value)} />
+                      </td>
                       <td className="px-4 py-3">
                         <Input type="number" min="1" className="h-8 text-center px-1" value={item.quantity} onChange={e => updateItem(item.id, 'quantity', Number(e.target.value))} />
                       </td>
@@ -371,7 +447,7 @@ export default function CreateQuotationPage() {
                         <Input type="number" className="h-8 text-right px-2" value={item.rate} onChange={e => updateItem(item.id, 'rate', Number(e.target.value))} />
                       </td>
                       <td className="px-4 py-3">
-                        <Input type="number" className="h-8 text-right px-2" value={item.discount} onChange={e => updateItem(item.id, 'discount', Number(e.target.value))} />
+                        <Input type="number" min={0} max={100} className="h-8 text-right px-2" value={item.discountPercent ?? 0} onChange={e => updateItem(item.id, 'discountPercent', Number(e.target.value))} />
                       </td>
                       <td className="px-4 py-3">
                         <Input type="number" className="h-8 text-center px-1" value={item.taxPercent} onChange={e => updateItem(item.id, 'taxPercent', Number(e.target.value))} />
@@ -423,131 +499,220 @@ export default function CreateQuotationPage() {
             <Eye size={16} className="text-blue-400" />
             Live Document Preview
           </div>
-          <div className="text-gray-400 text-xs">A4 Format</div>
+          <div className="text-gray-400 text-xs">{pages.length} Page{pages.length > 1 ? 's' : ''}</div>
         </div>
         
         {/* Render actual preview inside a scaled container */}
         <div className="flex-1 overflow-auto bg-gray-100 py-8 custom-scrollbar">
           {/* Scaled wrapper to prevent flexbox cutoff */}
-          <div className="mx-auto w-[126mm] h-[178.2mm] xl:w-[157.5mm] xl:h-[222.75mm] transition-all">
-            {/* A4 Sheet wrapper */}
-            <div className="bg-white shadow-md relative w-[210mm] min-h-[297mm] transform origin-top-left scale-[0.6] xl:scale-[0.75]">
-            {/* The Letterhead Background Image */}
-            <div className="absolute inset-0 z-0 pointer-events-none" style={{
-              backgroundImage: 'url(/letterhead.png)',
-              backgroundSize: '100% 100%',
-              backgroundPosition: 'center',
-              backgroundRepeat: 'no-repeat',
-              opacity: 1 // Keep solid since we're matching the uploaded letterhead exactly
-            }} />
+          <div className="mx-auto flex flex-col gap-6 pb-8 items-center transition-all">
+          {pages.map((page, pageIdx) => (
+            <div key={pageIdx} className="w-[126mm] h-[178.2mm] xl:w-[157.5mm] xl:h-[222.75mm] relative">
+              {/* A4 Sheet wrapper */}
+              <div className="bg-white shadow-md absolute top-0 left-0 w-[210mm] min-h-[297mm] h-[297mm] transform origin-top-left scale-[0.6] xl:scale-[0.75]">
+                {/* Content overlay */}
+                <div className="relative z-10 p-10 h-full flex flex-col">
+                  <div className="border border-slate-300 text-[11px] text-slate-900 flex flex-col flex-1 bg-white">
+                    
+                    {page.isFirst && (
+                      <>
+                        {/* Top Accent Bar */}
+                        <div className="h-1.5 bg-[#008EF0] w-full" />
+                        {/* Header Row */}
+                        <div className="flex justify-between items-center p-5 border-b border-slate-300 bg-slate-50/60">
+                          <div className="flex items-center">
+                            <img src="/logo.png" alt="Preet Tech" className="h-12 w-auto object-contain" />
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-600 mb-0.5">Sales Quotation</p>
+                            <p className="text-xl font-bold text-slate-900 tracking-tight">{quoteData.number}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">Date: {quoteData.date}</p>
+                          </div>
+                        </div>
 
-            {/* Content overlay */}
-            <div className="relative z-10 p-16 pt-55 pb-37.5">
-              {/* Header Data */}
-              <div className="flex justify-between items-end mb-8">
-                <div className="text-sm">
-                  <p className="font-bold text-gray-900 mb-1">Bill To</p>
-                  <p className="font-bold text-gray-900">{clientData.name || 'Client Name'}</p>
-                  {clientData.company && <p className="text-gray-700">{clientData.company}</p>}
-                  <p className="text-gray-700">{clientData.email || 'client@example.com'}</p>
-                  {clientData.phone && <p className="text-gray-700">{clientData.phone}</p>}
-                  {clientData.address && <p className="text-gray-700">{clientData.address}</p>}
-                  {clientData.gst && <p className="text-gray-700 mt-1"><strong>GSTIN:</strong> {clientData.gst}</p>}
-                </div>
-                <div className="text-right">
-                  <h2 className="text-2xl font-bold uppercase tracking-widest text-[#183a6b]">Quotation</h2>
-                  <p className="text-sm font-semibold text-gray-900 mb-4"># {quoteData.number}</p>
-                  <table className="text-sm text-left ml-auto">
-                    <tbody>
-                      <tr><td className="py-0.5 pr-4 text-gray-600">Date</td><td className="font-medium">: {quoteData.date}</td></tr>
-                      {quoteData.validUntil && <tr><td className="py-0.5 pr-4 text-gray-600">Valid Until</td><td className="font-medium">: {quoteData.validUntil}</td></tr>}
-                      <tr><td className="py-0.5 pr-4 text-gray-600">Sales Person</td><td className="font-medium">: {quoteData.preparedBy}</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                        {/* Addresses Row */}
+                        <div className="grid grid-cols-3 border-b border-gray-600">
+                          <div className="p-3 border-r border-gray-600">
+                            <p className="font-bold mb-1">Billing From</p>
+                            <p className="font-bold">{supplierData.name}</p>
+                            <p className="whitespace-pre-wrap">{supplierData.address}</p>
+                            <p className="mt-2 font-bold">GSTIN: <span className="font-normal">{supplierData.gstin}</span></p>
+                          </div>
+                          <div className="p-3 border-r border-gray-600">
+                            <p className="font-bold mb-1">Billing To</p>
+                            <p className="font-bold">{clientData.name || 'Hotel Amardeep'}</p>
+                            <p className="whitespace-pre-wrap">{clientData.address}</p>
+                            {clientData.gst && <p className="mt-2 font-bold">GSTIN: <span className="font-normal">{clientData.gst}</span></p>}
+                            {clientData.placeOfSupply && <p className="mt-1 font-bold">Place of Supply: <span className="font-normal">{clientData.placeOfSupply}</span></p>}
+                          </div>
+                          <div className="p-3">
+                            <p className="font-bold mb-1">Billing Address</p>
+                            <p className="font-bold">{clientData.name || 'Hotel Amardeep'}</p>
+                            <p className="whitespace-pre-wrap">{clientData.deliveryLocation || clientData.address}</p>
+                          </div>
+                        </div>
 
-              {/* Table */}
-              <table className="w-full text-[13px] mb-6 text-left border-collapse">
-                <thead className="bg-[#e6f0ff] text-[#183a6b]">
-                  <tr>
-                    <th className="py-2 px-3 font-semibold w-10 text-center border-b-2 border-blue-200">#</th>
-                    <th className="py-2 px-3 font-semibold border-b-2 border-blue-200">SERVICE / ITEM</th>
-                    <th className="py-2 px-3 font-semibold border-b-2 border-blue-200">DESCRIPTION</th>
-                    <th className="py-2 px-3 font-semibold w-12 text-center border-b-2 border-blue-200">QTY</th>
-                    <th className="py-2 px-3 font-semibold w-24 text-right border-b-2 border-blue-200">RATE (₹)</th>
-                    <th className="py-2 px-3 font-semibold w-28 text-right border-b-2 border-blue-200">AMOUNT (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="text-gray-800">
-                  {items.map((item, idx) => (
-                    <tr key={idx} className="border-b border-gray-200">
-                      <td className="py-3 px-3 text-center">{idx + 1}</td>
-                      <td className="py-3 px-3 font-medium">{item.service || 'Service Name'}</td>
-                      <td className="py-3 px-3 text-gray-600 whitespace-pre-wrap">{item.description}</td>
-                      <td className="py-3 px-3 text-center">{item.quantity}</td>
-                      <td className="py-3 px-3 text-right">{item.rate.toLocaleString('en-IN')}</td>
-                      <td className="py-3 px-3 text-right font-medium">{item.amount.toLocaleString('en-IN')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        {/* SQ Details */}
+                        <div className="border-b border-gray-600">
+                          <div className="text-center font-bold py-1.5 border-b border-gray-600 bg-gray-50/50">SQ Details</div>
+                          <div className="flex p-3">
+                             <div className="w-1/2">
+                               <div className="grid grid-cols-2 gap-y-1 pr-4">
+                                 <span className="font-bold">SQ Number</span> <span>{quoteData.number}</span>
+                                 <span className="font-bold">Delivery/Dispatch<br/>Date</span> <span>{quoteData.deliveryDate || '-'}</span>
+                                 <span className="font-bold mt-2">No of Items</span> <span className="mt-2">{items.length}</span>
+                               </div>
+                             </div>
+                             <div className="w-1/2">
+                               <div className="grid grid-cols-2 gap-y-1 pl-4">
+                                 <span className="font-bold">SQ Date</span> <span>{quoteData.date}</span>
+                                 <span className="font-bold">Amendment</span> <span>0</span>
+                                 <span className="font-bold mt-5">Total Amount</span> <span className="mt-5">₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                               </div>
+                             </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
 
-              {/* Calculation area */}
-              <div className="flex justify-between items-start mb-12">
-                <div className="w-1/2 pt-4">
-                </div>
-                <div className="w-72">
-                  <div className="flex justify-between py-1.5 text-sm">
-                    <span className="font-semibold text-gray-800">Sub Total</span>
-                    <span className="font-medium text-gray-900">₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                  {totalDiscount > 0 && (
-                    <div className="flex justify-between py-1.5 text-sm text-red-600">
-                      <span>Discount</span>
-                      <span className="font-medium">-₹{totalDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    {/* Table */}
+                    <div className="border-b border-gray-600 flex-1 flex flex-col">
+                      <table className="w-full text-left border-collapse h-full">
+                        <thead>
+                          <tr className="border-b border-gray-600 bg-gray-50/50">
+                            <th className="p-2 border-r border-gray-600 font-bold text-center w-8">#</th>
+                            <th className="p-2 border-r border-gray-600 font-bold text-center">Description</th>
+                            <th className="p-2 border-r border-gray-600 font-bold text-center w-24">HSN/SAC Code</th>
+                            <th className="p-2 border-r border-gray-600 font-bold text-center w-20">Quantity</th>
+                            <th className="p-2 border-r border-gray-600 font-bold text-center w-24">Rate</th>
+                            <th className="p-2 border-r border-gray-600 font-bold text-center w-28">Taxable Amount</th>
+                            <th className="p-2 font-bold text-center w-28">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {page.items.map((item) => {
+                            const globalIdx = items.findIndex(i => i.id === item.id);
+                            const taxable = item.quantity * item.rate - item.discount;
+                            return (
+                            <tr key={item.id} className="border-b border-gray-200">
+                              <td className="p-2 border-r border-gray-600 text-center align-top">{globalIdx + 1}</td>
+                              <td className="p-2 border-r border-gray-600 align-top">
+                                <p className="uppercase font-medium">{item.service || 'SERVICE NAME'}</p>
+                                <p className="font-bold mt-1.5 text-[10px]">Item ID:<span className="font-normal">{item.itemId || 'SKU00011'}</span></p>
+                              </td>
+                              <td className="p-2 border-r border-gray-600 text-center align-top">{item.hsnCode || '9983'}</td>
+                              <td className="p-2 border-r border-gray-600 text-right align-top">{item.quantity.toFixed(2)} Nos</td>
+                              <td className="p-2 border-r border-gray-600 text-right align-top">₹{item.rate.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2 border-r border-gray-600 text-right align-top">₹{taxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2 text-right align-top">₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                            </tr>
+                          )})}
+                          {/* Empty row to fill space */}
+                          <tr className="flex-1">
+                            <td className="border-r border-gray-600"></td>
+                            <td className="border-r border-gray-600"></td>
+                            <td className="border-r border-gray-600"></td>
+                            <td className="border-r border-gray-600"></td>
+                            <td className="border-r border-gray-600"></td>
+                            <td className="border-r border-gray-600"></td>
+                            <td></td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
-                  )}
-                  <div className="flex justify-between py-1.5 text-sm border-t border-gray-300 font-bold mt-1 pt-2">
-                    <span className="text-gray-900">Taxable Amount</span>
-                    <span className="text-gray-900">₹{(subtotal - totalDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                  {totalTax > 0 && (
-                    <div className="mt-3">
-                      <p className="text-xs font-bold text-gray-800 mb-1">Taxes</p>
-                      <div className="flex justify-between py-1 text-xs text-gray-600">
-                        <span>GST</span>
-                        <span>₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex justify-between py-3 border-t-2 border-b-2 border-gray-800 text-base font-bold mt-3">
-                    <span className="text-gray-900">Grand Total</span>
-                    <span className="text-gray-900">₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  </div>
-                </div>
-              </div>
 
-              {/* Footer Notes & Signature */}
-              <div className="flex justify-between items-end mt-16 text-xs">
-                <div className="w-1/2">
-                  <p className="font-bold text-gray-900 mb-2">Terms & Conditions</p>
-                  <ol className="list-decimal pl-4 space-y-1 text-gray-700">
-                    <li>Payment Terms: {quoteData.paymentTerms}</li>
-                    <li>This quotation is valid until {quoteData.validUntil || '30 days'}.</li>
-                    <li>Final scope subject to detailed requirement analysis.</li>
-                  </ol>
+                    {page.isLast && (
+                      <>
+                        {/* Totals & Tax */}
+                        <div className="border-b border-gray-600 flex">
+                          <div className="w-1/2 p-3 border-r border-gray-600">
+                            <div className="flex gap-4 items-start">
+                              <span className="font-bold whitespace-nowrap text-xs">SQ Amount</span>
+                              <span className="text-xs">Rupees {grandTotal.toLocaleString('en-IN')} Only</span>
+                            </div>
+                          </div>
+                          <div className="w-1/2 p-3 flex flex-col items-end">
+                             <div className="flex justify-between w-62.5 mb-3">
+                               <span className="font-bold">Total :</span>
+                               <span className="font-bold">₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                             </div>
+                             <table className="w-62.5 border-collapse border border-gray-600 text-center mb-3">
+                               <thead>
+                                 <tr className="border-b border-gray-600 bg-gray-50/50">
+                                   <th className="p-1.5 border-r border-gray-600 font-bold">CGST</th>
+                                   <th className="p-1.5 border-r border-gray-600 font-bold">SGST</th>
+                                   <th className="p-1.5 border-r border-gray-600 font-bold">IGST</th>
+                                   <th className="p-1.5 font-bold">Cess</th>
+                                 </tr>
+                               </thead>
+                               <tbody>
+                                 <tr>
+                                   <td className="p-1.5 border-r border-gray-600">₹{(totalTax/2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                   <td className="p-1.5 border-r border-gray-600">₹{(totalTax/2).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                                   <td className="p-1.5 border-r border-gray-600">₹0.00</td>
+                                   <td className="p-1.5">₹0.00</td>
+                                 </tr>
+                               </tbody>
+                             </table>
+                             
+                             <div className="w-62.5 space-y-1.5">
+                               <div className="flex justify-between">
+                                 <span className="font-bold">Total Tax :</span>
+                                 <span>₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                               </div>
+                               <div className="flex justify-between">
+                                 <span className="font-bold">Total (after tax) :</span>
+                                 <span className="font-bold">₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                               </div>
+                               <div className="flex justify-between text-xs mt-1 pt-1">
+                                 <span className="font-bold">Grand Total :</span>
+                                 <span className="font-bold">₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                               </div>
+                             </div>
+                          </div>
+                        </div>
+
+                        {/* Terms & Conditions */}
+                        <div className="border-b border-gray-600 p-3">
+                          <p className="font-bold mb-2">Terms And Conditions:</p>
+                          <p>This is a computer generated document</p>
+                        </div>
+
+                        {/* Bank Details & Signature */}
+                        <div className="p-3 flex justify-between bg-white">
+                          <div className="w-[70%]">
+                            <p className="font-bold mb-2">Bank Details:</p>
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <p>Bank Name: Union Bank of<br/>India</p>
+                                <p className="mt-1">Branch: Haldwani</p>
+                                <p>SWIFT Code: -</p>
+                              </div>
+                              <div>
+                                <p>A/C Name: Preet Tech</p>
+                                <p className="mt-5">IFSC: UBIN0816884</p>
+                              </div>
+                              <div>
+                                <p>A/C Number:<br/>168811010000050</p>
+                                <p className="mt-1">MICR: NA</p>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="w-[30%] flex flex-col items-center justify-between pt-1">
+                             <p className="text-[10px] w-full text-center pr-4">For Preet Tech</p>
+                             <div className="h-14 flex items-center justify-center w-full">
+                               <img src="/signature.png" alt="Authorised Signatory" className="h-16 w-auto object-contain mx-auto my-1" />
+                             </div>
+                             <p className="text-[10px] w-full text-center pr-4">Authorised Signatory</p>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <div className="text-center w-48 relative">
-                  <div className="mb-12 text-gray-900 font-bold">Authorized Signatory</div>
-                  {/* Space for actual signature */}
-                  <div className="h-16 w-full"></div>
-                  <div className="border-t border-gray-400 pt-2 font-bold text-gray-900">{quoteData.preparedBy}</div>
-                  <div className="text-gray-600 mt-0.5">Preet Tech (OPC) Private Limited</div>
-                </div>
-              </div>
               </div>
             </div>
+          ))}
           </div>
         </div>
       </div>

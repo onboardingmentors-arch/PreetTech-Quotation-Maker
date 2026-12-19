@@ -238,16 +238,8 @@ export default function AllQuotationsPage() {
               {/* Scaled down A4 Page */}
               <div className="bg-white shadow-md relative w-[210mm] min-h-[297mm] transform origin-top-left scale-[0.55] xl:scale-[0.70]">
               
-              {/* Background Image */}
-              <div className="absolute inset-0 z-0 pointer-events-none" style={{
-                backgroundImage: 'url(/letterhead.png)',
-                backgroundSize: '100% 100%',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat',
-              }} />
-
               {/* Content overlay */}
-              <div className="relative z-10 p-16 pt-55 pb-37.5">
+              <div className="relative z-10 p-12">
                 {/* Header Data */}
                 <div className="flex justify-between items-end mb-8">
                   <div className="text-sm">

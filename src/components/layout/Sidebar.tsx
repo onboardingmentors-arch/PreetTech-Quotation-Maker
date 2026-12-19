@@ -20,16 +20,10 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'New Quotation', href: '/quotations/new', icon: PlusSquare },
   { name: 'All Quotations', href: '/quotations', icon: FileText },
-  { name: 'Clients', href: '/clients', icon: Users },
-  { name: 'Services', href: '/services', icon: Briefcase },
+  { name: 'Services', href: '/services', icon: LayoutTemplate },
   { name: 'Invoices', href: '/invoices', icon: Receipt },
-  { name: 'Templates', href: '/templates', icon: LayoutTemplate },
-  { name: 'Reports', href: '/reports', icon: BarChart3 },
-  { name: 'Settings', href: '/settings', icon: Settings },
-  { name: 'Profile', href: '/profile', icon: User },
 ];
 
 export function Sidebar() {
